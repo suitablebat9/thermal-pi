@@ -1,5 +1,19 @@
 # Validation record
 
+## Live buffering recovery
+
+- All 17 tests passed, including a stalled consumer that resumes at the newest
+  received JPEG and automatic HTTP stream renewal.
+- Actual ffplay comparison with a local 25 FPS 640×480 JPEG source over 12 seconds:
+  old receiver delivered 276 frames and decoded 275; latest-frame receiver
+  delivered 276 and decoded 274. The new receiver used three HTTP connections
+  while retaining one player process.
+- A 35 FPS clock-only probe did not reproduce the reported growing delay.
+  Clock flags alone were therefore not accepted as proof of recovery.
+- The Pi was unreachable during this run. Physical camera-to-screen delay and
+  radio recovery remain unverified. Local checks establish bounded pending JPEG
+  storage and stream renewal, not a universal network latency guarantee.
+
 ## Completed locally
 
 - The original six automated tests pass: settings validation; atomic save/reload; palette and rotation output; demo MJPEG decoding and queued gain simulation; stale/disconnected status; local-request restrictions.

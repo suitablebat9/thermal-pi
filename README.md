@@ -239,11 +239,15 @@ Rows marked `no_new_frame` mean the server had no newer frame; `error` rows
 record timeouts or HTTP failures. `end` contains the whole-run averages.
 `sequence_gap` counts camera frames not fetched between successful requests;
 it is **not packet loss**, since pacing and processing also skip source frames.
-In field mode, request time includes server processing and transfer. In normal
-mode it measures waiting for the next streamed frame and reading it. Neither is
-a pure radio latency measurement. Normal-mode sequence numbers are local received
-frame counters, so sequence_gap cannot identify skipped camera frames; decode_ms
-is zero because decoding happens inside ffplay and is not measured.
+In field mode, request time includes server processing and transfer. Normal mode
+does not measure request/decode time and leaves these values at zero.
+Normal-mode sequence numbers are local received-frame counters, so sequence_gap
+can show frames omitted from playback, but cannot identify camera or radio loss.
+Normal mode writes `received` rows for all complete incoming JPEGs, including
+frames omitted from playback. `network_payload_bytes_total` and
+`network_payload_kbps` count these incoming bytes. The existing payload totals
+count bytes handed to the player. Use network_payload_kbps for incoming bandwidth
+when the Mac skips frames. Decode time inside ffplay is not measured.
 Delivery means handed to the player, not confirmed displayed on screen.
 Bandwidth is JPEG plus frame metadata, excluding HTTP, SSH and Wi-Fi overhead.
 These measurements describe the actual viewing workload, not maximum link capacity
@@ -258,6 +262,15 @@ to its test SSID so the measurements use that link rather than your home Wi-Fi.
 Check for falling FPS, long frame gaps and errors relative to the baseline.
 
 ## Troubleshooting
+
+- Delayed live video: the Mac now drains normal/test video independently of
+  playback and keeps only one pending JPEG. It automatically renews the video
+  HTTP connection after five seconds of incoming frames, clearing queued TCP data
+  without restarting SSH or the camera service. A pending read can delay renewal.
+  Playback uses arrival timestamps, external clock sync and low-delay options.
+  This update is Mac-only and works with existing Pi installations. Network/SSH
+  failure and hardware capture delay can still interrupt freshness; this is not a
+  guaranteed end-to-end latency bound. Field mode remains snapshot-based.
 
 - `lsusb` should show `3474:45c2`. A different ID needs investigation; do not blindly change the rule.
 - Permission denied: reconnect camera, log out/in, and check `id` includes `thermal`.

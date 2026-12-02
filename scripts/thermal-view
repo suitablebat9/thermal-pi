@@ -106,7 +106,10 @@ def main():
         from thermal_pi.field import feed
     if args.test and not args.field:
         sys.path.insert(0, str(root))
-        from thermal_pi.stream_test import feed
+        from thermal_pi.live import feed
+    if not args.field:
+        sys.path.insert(0, str(root))
+        from thermal_pi.live import feed as feed_live
     menu_first = args.host is None or pathlib.Path(sys.argv[0]).name == 'thermal-pi'
     if args.host is None:
         host, port, demo = connection(parser, args.setup)
@@ -144,7 +147,6 @@ def main():
                     break
             else:
                 parser.exit(1, 'Camera session could not start. Check the SSH message above. Run thermal-pi --setup to change the address or username. If the remote module is missing, run cd ~/thermal-pi && git pull --ff-only on the Pi.\n')
-            url = f'http://127.0.0.1:{local_port}/stream.mjpg'
             with tempfile.TemporaryFile() as errors:
                 events = queue.SimpleQueue()
                 def open_viewer():
@@ -153,6 +155,8 @@ def main():
                         return 'Video window is already open.'
                     options = [ffplay, '-hide_banner', '-loglevel', 'error',
                                '-probesize', '32', '-analyzeduration', '0', '-framedrop', '-autoexit',
+                               '-fflags', 'nobuffer', '-flags', 'low_delay', '-sync', 'ext',
+                               '-use_wallclock_as_timestamps', '1',
                                '-window_title', 'Thermal Pi' + (' - DEMO' if args.demo else '')]
                     if args.field:
                         player = subprocess.Popen(options + ['-f', 'ppm_pipe', '-framerate', str(args.fps),
@@ -161,15 +165,17 @@ def main():
                             threading.Thread(target=feed, args=(player, local_port, args.fps, args.quality,
                                              events.put if menu_first else print), daemon=True).start()
                     elif args.test:
-                        player = subprocess.Popen(options + ['-f', 'mjpeg', '-use_wallclock_as_timestamps', '1',
-                                                  '-i', 'pipe:0'], stdin=subprocess.PIPE, stderr=errors)
+                        player = subprocess.Popen(options + ['-f', 'mjpeg', '-i', 'pipe:0'],
+                                                  stdin=subprocess.PIPE, stderr=errors)
                     elif args.demo:
                         player = subprocess.Popen(options + ['-f', 'mjpeg', '-framerate', '4',
                                                   '-i', 'pipe:0'], stdin=subprocess.PIPE, stderr=errors)
                         threading.Thread(target=feed_demo, args=(player, local_port, events.put if menu_first else print), daemon=True).start()
                     else:
-                        player = subprocess.Popen(options + ['-f', 'mpjpeg', url],
-                                                  stdin=subprocess.DEVNULL, stderr=errors)
+                        player = subprocess.Popen(options + ['-f', 'mjpeg', '-i', 'pipe:0'],
+                                                  stdin=subprocess.PIPE, stderr=errors)
+                        threading.Thread(target=feed_live, args=(player, local_port, args.fps, args.quality,
+                                         events.put if menu_first else print), daemon=True).start()
                     return 'Opening video window…'
                 root = pathlib.Path(__file__).resolve().parents[1]
                 if args.test:

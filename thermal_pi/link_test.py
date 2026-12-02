@@ -14,7 +14,8 @@ class LinkLog:
                'frame_gap_ms', 'frames_total', 'payload_bytes_total',
                'average_fps', 'average_payload_kbps', 'target_fps',
                'jpeg_quality', 'demo', 'error', 'distance_ft', 'distance_m', 'segment_id',
-               'segment_elapsed_s', 'segment_fps', 'segment_payload_kbps', 'video_mode']
+               'segment_elapsed_s', 'segment_fps', 'segment_payload_kbps', 'video_mode',
+               'network_payload_bytes_total', 'network_payload_kbps']
 
     def __init__(self, path, fps, quality, demo=False, distance_m=None, mode='field'):
         self.mode = mode
@@ -31,6 +32,7 @@ class LinkLog:
         self.segment_frames = self.segment_bytes = 0
         self.last_frame = self.sequence = None
         self.frames = self.received = 0
+        self.network_received = 0
         self.fps, self.quality, self.demo = fps, quality, demo
         self.distance_m = distance_m
         self.record('start')
@@ -47,6 +49,8 @@ class LinkLog:
         elapsed = max(now-self.started, 1e-9)
         segment_elapsed = max(now-self.segment_started, 1e-9)
         gap = skipped = ''
+        if status == 'received' or (self.mode == 'field' and status == 'frame'):
+            self.network_received += payload_bytes
         if status == 'frame':
             gap = '' if self.last_frame is None else round((now-self.last_frame)*1000, 3)
             skipped = '' if self.sequence is None or sequence <= self.sequence else sequence-self.sequence-1
@@ -68,7 +72,9 @@ class LinkLog:
             distance_m='' if self.distance_m is None else round(self.distance_m, 4),
             segment_id=self.segment_id, segment_elapsed_s=round(segment_elapsed, 6),
             segment_fps=round(self.segment_frames/segment_elapsed, 3),
-            segment_payload_kbps=round(self.segment_bytes*8/segment_elapsed/1000, 3)))
+            segment_payload_kbps=round(self.segment_bytes*8/segment_elapsed/1000, 3),
+            network_payload_bytes_total=self.network_received,
+            network_payload_kbps=round(self.network_received*8/elapsed/1000, 3)))
         self.stream.flush()
 
     def set_distance(self, distance_m):
